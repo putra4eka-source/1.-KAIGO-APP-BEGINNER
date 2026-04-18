@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>介護単語練習 - フラッシュカード</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="stars"></div>
+
+  <!-- TOP BAR -->
+  <div style="display:flex;align-items:center;padding:8px 12px 0;">
+    <button class="nav-back" style="padding:8px 0;" onclick="goBack()">◀ 戻る</button>
+    <div class="session-counter" style="flex:1;">
+      カード <span id="counter-cur">1</span> / <span id="counter-total">?</span>
+    </div>
+  </div>
+
+  <!-- FLASHCARD -->
+  <div class="flashcard-area" id="flashcard-area">
+    <div class="card-flip" id="card-flip">
+
+      <!-- FRONT -->
+      <div class="card-face" id="card-front">
+        <div class="card-kanji" id="front-kanji">　</div>
+        <div class="card-yomkata" id="front-yomkata"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;">
+          <button class="btn yomkata-btn" id="yomkata-btn" onclick="showYomkata()">よみかた</button>
+          <button class="btn btn--cyan card-flip-btn" onclick="flipCard()">▶ めくる</button>
+        </div>
+      </div>
+
+      <!-- BACK -->
+      <div class="card-face card-face--back" id="card-back">
+        <div class="card-kanji" id="back-kanji" style="font-size:32px;margin-bottom:6px;"></div>
+        <div class="card-yomkata visible" id="back-yomkata" style="margin-bottom:4px;"></div>
+        <div class="card-arti" id="back-arti"></div>
+        <div class="card-contoh" id="back-contoh">
+          <div class="card-contoh__jp" id="contoh-jp"></div>
+          <div class="card-contoh__id" id="contoh-id"></div>
+        </div>
+        <button class="btn btn--outline btn--small" style="margin-top:8px;width:auto;" onclick="flipBack()">◀ 表に戻る</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SRS BUTTONS (hidden until flipped) -->
+  <div class="srs-buttons" id="srs-buttons" style="display:none;">
+    <button class="srs-btn srs-btn--hard"  onclick="rateCard(0)">
+      難しい
+      <span class="srs-label">もう一度</span>
+    </button>
+    <button class="srs-btn srs-btn--again" onclick="rateCard(1)">
+      少し忘れた
+      <span class="srs-label">もうすこし</span>
+    </button>
+    <button class="srs-btn srs-btn--good"  onclick="rateCard(2)">
+      覚えた
+      <span class="srs-label">よかった</span>
+    </button>
+    <button class="srs-btn srs-btn--easy"  onclick="rateCard(3)">
+      とても簡単
+      <span class="srs-label">かんたん！</span>
+    </button>
+  </div>
+
+  <!-- SESSION DONE (hidden initially) -->
+  <div id="session-done" class="session-done hidden">
+    <div class="session-done__title">セッション完了！</div>
+    <div class="session-done__score" id="done-score"></div>
+    <button class="btn btn--start" style="margin:0 auto;max-width:280px;" onclick="navigate('study.html')">カテゴリーへ戻る</button>
+    <div style="margin-top:12px;">
+      <button class="btn" onclick="navigate('index.html')">ホームへ</button>
+    </div>
+  </div>
+
+  <script src="data/vocabulary.js"></script>
+  <script src="app.js"></script>
+  <script>
+    initAudio();
+    loadSession();
+
+    let isFlipped = false;
+    let sessionTotal = currentSession.cards.length;
+    let reviewedCount = 0;
+
+    function renderCard() {
+      if (isSessionDone()) {
+        showDone();
+        return;
+      }
+
+      const card = getCurrentCard();
+      if (!card) { showDone(); return; }
+
+      isFlipped = false;
+      document.getElementById('card-flip').classList.remove('flipped');
+      document.getElementById('srs-buttons').style.display = 'none';
+      document.getElementById('front-yomkata').classList.remove('visible');
+      document.getElementById('front-yomkata').textContent = card.yomkata;
+      const ybtn = document.getElementById('yomkata-btn');
+      ybtn.disabled = false;
+      ybtn.style.opacity = '1';
+
+      document.getElementById('front-kanji').textContent = card.kanji;
+      document.getElementById('back-kanji').textContent = card.kanji;
+      document.getElementById('back-yomkata').textContent = card.yomkata;
+      document.getElementById('back-arti').textContent = card.arti;
+      document.getElementById('contoh-jp').textContent = card.contoh;
+      document.getElementById('contoh-id').textContent = card.contoh_arti;
+
+      const idx = currentSession.index + 1;
+      document.getElementById('counter-cur').textContent = idx;
+      document.getElementById('counter-total').textContent = sessionTotal;
+    }
+
+    function showYomkata() {
+      playClick();
+      document.getElementById('front-yomkata').classList.add('visible');
+      document.getElementById('yomkata-btn').disabled = true;
+      document.getElementById('yomkata-btn').style.opacity = '0.4';
+    }
+
+    function flipCard() {
+      playFlip();
+      isFlipped = true;
+      document.getElementById('card-flip').classList.add('flipped');
+      setTimeout(() => {
+        document.getElementById('srs-buttons').style.display = 'grid';
+      }, 300);
+    }
+
+    function flipBack() {
+      playFlip();
+      isFlipped = false;
+      document.getElementById('card-flip').classList.remove('flipped');
+      document.getElementById('srs-buttons').style.display = 'none';
+    }
+
+    function rateCard(rating) {
+      playClick();
+      const card = getCurrentCard();
+      if (!card) return;
+
+      scheduleCard(card.id, rating);
+      reviewedCount++;
+      nextCard();
+
+      // Brief flash animation
+      const area = document.getElementById('flashcard-area');
+      area.style.opacity = '0.3';
+      setTimeout(() => {
+        area.style.opacity = '1';
+        renderCard();
+      }, 200);
+    }
+
+    function showDone() {
+      document.getElementById('flashcard-area').style.display = 'none';
+      document.getElementById('srs-buttons').style.display = 'none';
+      document.getElementById('session-done').classList.remove('hidden');
+      document.getElementById('done-score').textContent = reviewedCount + ' 枚レビューしました！';
+
+      // Reset counter display
+      document.getElementById('counter-cur').textContent = sessionTotal;
+    }
+
+    function goBack() {
+      playClick();
+      window.location.href = 'study.html';
+    }
+
+    // Init
+    if (currentSession.cards.length === 0) {
+      // No cards - redirect
+      window.location.href = 'study.html';
+    } else {
+      renderCard();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+Lib/
+Scripts/
+*.pdf
+__pycache__/
+*.pyc
+CLAUDE.md
